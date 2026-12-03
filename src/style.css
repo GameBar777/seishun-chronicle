@@ -568,14 +568,19 @@ button.act::before{content:none !important;display:none !important}
 /* ── 配布版（PLiCy / itch）だけの公式サイト案内。本家ビルドでは DOM に出さない ──
    タイトルはメニュー列のボタン（#t-official）。エンディングは結果のボタン列（#e-official）。
    メニューと同じ button.onclick / pointerdown 経路。テキストリンクは使わない。 */
-.title .menu button.portal-link-btn{
-  font-size:.88rem;min-height:40px;letter-spacing:.04em;font-weight:600;
+.title .menu button.portal-link-btn,
+.endpanel .row .portal-link-btn{
+  font-size:.88rem;min-height:44px;letter-spacing:.03em;font-weight:700;line-height:1.35;
+  white-space:normal;text-align:center;padding:10px 12px;
+  color:#6a1840;background:linear-gradient(180deg,#fff3f8,#ffd0e4);
+  border:1px solid #e89ab4;box-shadow:0 2px 0 #d87a98,0 4px 10px #e8439322;
 }
 .title .menu button#t-official{grid-column:1/-1}
+.endpanel .row .portal-link-btn{flex:1 1 100%;order:-1}
 @media(max-width:600px){
-  .title .menu button.portal-link-btn{font-size:.8rem;min-height:38px}
+  .title .menu button.portal-link-btn,
+  .endpanel .row .portal-link-btn{font-size:.82rem;min-height:48px;padding:10px}
 }
-.endpanel .row .portal-link-btn{font-size:.85rem;letter-spacing:.04em}
 /* 配布版の結果画面だけ：残った台詞窓を畳み、案内が画面内に収まるようにする（本家には .portal-ending が付かない） */
 body.portal-ending .stage{min-height:0;justify-content:flex-end}
 body.portal-ending .stage .box,

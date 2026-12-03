@@ -1,17 +1,21 @@
-/** PLiCy / itch など配布版だけに出す、公式サイトへの案内。本家ビルドでは出さない。
- *  PLiCy では iframe の sandbox に allow-popups が無く、window.open が届かないことがある。
- *  そのため PLiCy（__PORTAL_PANEL__）では最初からゲーム内パネルを開き、URL のコピーや QR で案内する。
- *  itch は従来どおり 1 回のクリックで新しいタブを開き、開けなかったときだけ同じパネルを出す。 */
+/** PLiCy / itch など配布版だけに出す、公式サイト（攻略ガイド）への案内。本家ビルドでは出さない。
+ *  まず window.open(url, '_blank') を試し、iframe の sandbox などで開けなければ
+ *  ゲーム内パネル（URL・コピー・QR・「新しいタブで開く」）を出す。何も起きない状態は作らない。
+ *  itch は従来どおり、1回のクリックで新しいタブを開き、開けなかったときだけ同じパネル。 */
+export const GUIDE_SITE_URL = 'https://gamebar777.github.io/guides/seishun-chronicle/';
+/** 互換のため残す（案内の遷移先は攻略ガイド） */
 export const OFFICIAL_SITE_URL = 'https://gamebar777.github.io/seishun-chronicle/';
-/** ボタン用の短い文言（「はこちら」は付けない） */
-export const PORTAL_BTN_TEXT = '公式サイト版（攻略ページ・最新版）';
+/** ボタン用の短い文言（ネタバレになる表現は使わない） */
+export const PORTAL_BTN_TEXT = 'ヒロイン攻略ガイド・他の作品は公式サイトで';
 export const PORTAL_BTN_ID_TITLE = 't-official';
 export const PORTAL_BTN_ID_ENDING = 'e-official';
 export const OFFICIAL_PANEL_ID = 'official-panel';
-export const PORTAL_PANEL_LEAD = '公式サイトでは最新版と攻略ページが見られます';
+export const PORTAL_PANEL_LEAD = '公式サイトでは攻略ガイドや他の作品が見られます';
 export const PORTAL_COPY_OK = 'コピーしました';
 export const PORTAL_COPY_FALLBACK = '長押しでコピーしてください';
 export const PORTAL_OPEN_FALLBACK = '開けない場合はURLをコピーしてブラウザに貼り付けてください';
+
+export type PortalKind = 'title' | 'ending';
 
 declare const __PORTAL_LINK__: boolean;
 declare const __PORTAL_PANEL__: boolean;
@@ -22,12 +26,24 @@ export function portalLinkEnabled(): boolean {
   return __PORTAL_LINK__;
 }
 
-/** PLiCy 配布だけ true。itch や本家では false。 */
+/** PLiCy 配布だけ true。itch や本家では false。utm_source の切り替えにも使う。 */
 export function portalPanelFirst(): boolean {
   return __PORTAL_LINK__ && __PORTAL_PANEL__;
 }
 
-export function portalLinkHtml(kind: 'title' | 'ending'): string {
+export function officialUtmSource(): 'plicy' | 'itch' {
+  return __PORTAL_PANEL__ ? 'plicy' : 'itch';
+}
+
+export function officialGuideUrl(kind: PortalKind): string {
+  return `${GUIDE_SITE_URL}?utm_source=${officialUtmSource()}&utm_medium=${kind}`;
+}
+
+export function officialQrSrc(kind: PortalKind): string {
+  return `${BASE}img/official-qr-${kind}.png`;
+}
+
+export function portalLinkHtml(kind: PortalKind): string {
   // __PORTAL_LINK__ が false の本家ビルドでは、この分岐ごと案内を落とす
   if (__PORTAL_LINK__) {
     if (kind === 'ending') {
@@ -39,11 +55,12 @@ export function portalLinkHtml(kind: 'title' | 'ending'): string {
 }
 
 /** メニューボタンと同じく、ユーザー操作から window.open する。枠が止めたら null。 */
-export function openOfficialSite(): boolean {
+export function openOfficialSite(kind: PortalKind = 'title'): boolean {
   if (!__PORTAL_LINK__) return false;
+  const url = officialGuideUrl(kind);
   try {
     // 'noopener' を第3引数に付けると、開いても戻り値が必ず null になり、itch で成功判定できない
-    const w = window.open(OFFICIAL_SITE_URL, '_blank');
+    const w = window.open(url, '_blank');
     if (w) {
       try { w.opener = null; } catch { /* ignore */ }
       return true;
@@ -71,8 +88,7 @@ function onPanelKey(e: KeyboardEvent): void {
   }
 }
 
-export async function copyOfficialUrl(): Promise<'ok' | 'select'> {
-  const url = OFFICIAL_SITE_URL;
+export async function copyOfficialUrl(url: string = officialGuideUrl('title')): Promise<'ok' | 'select'> {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(url);
@@ -102,21 +118,23 @@ export async function copyOfficialUrl(): Promise<'ok' | 'select'> {
   return 'select';
 }
 
-export function showOfficialPanel(): void {
+export function showOfficialPanel(kind: PortalKind = 'title'): void {
   if (!__PORTAL_LINK__) return;
   closeOfficialPanel();
+  const url = officialGuideUrl(kind);
   const d = document.createElement('div');
   d.id = OFFICIAL_PANEL_ID;
   d.className = 'opanel';
   d.setAttribute('role', 'dialog');
   d.setAttribute('aria-modal', 'true');
   d.setAttribute('aria-labelledby', 'opanel-title');
+  d.dataset.kind = kind;
   d.innerHTML = `<div class="opanel-card panel">
     <div class="mh"><b id="opanel-title">公式サイト</b><button type="button" id="opanel-close" aria-label="閉じる">×</button></div>
     <div class="mb">
       <p class="opanel-lead">${PORTAL_PANEL_LEAD}</p>
-      <a id="opanel-url" class="opanel-url" href="${OFFICIAL_SITE_URL}" target="_blank" rel="noopener">${OFFICIAL_SITE_URL}</a>
-      <img class="opanel-qr" src="${BASE}img/official-qr.png" width="112" height="112" alt="公式サイトのQRコード">
+      <a id="opanel-url" class="opanel-url" href="${url}" target="_blank" rel="noopener">${url}</a>
+      <img class="opanel-qr" src="${officialQrSrc(kind)}" width="112" height="112" alt="公式サイトのQRコード">
       <div class="opanel-row">
         <button type="button" id="opanel-copy">URLをコピー</button>
         <button type="button" id="opanel-open" class="primary">新しいタブで開く</button>
@@ -136,10 +154,10 @@ export function showOfficialPanel(): void {
   document.getElementById('opanel-close')!.onclick = () => closeOfficialPanel();
   d.onclick = e => { if (e.target === d && d.style.pointerEvents !== 'none') closeOfficialPanel(); };
   document.getElementById('opanel-copy')!.onclick = () => {
-    void copyOfficialUrl().then(r => setPanelMsg(r === 'ok' ? PORTAL_COPY_OK : PORTAL_COPY_FALLBACK));
+    void copyOfficialUrl(url).then(r => setPanelMsg(r === 'ok' ? PORTAL_COPY_OK : PORTAL_COPY_FALLBACK));
   };
   document.getElementById('opanel-open')!.onclick = () => {
-    if (!openOfficialSite()) setPanelMsg(PORTAL_OPEN_FALLBACK);
+    if (!openOfficialSite(kind)) setPanelMsg(PORTAL_OPEN_FALLBACK);
   };
   document.getElementById('opanel-close')!.focus();
 }
@@ -147,32 +165,33 @@ export function showOfficialPanel(): void {
 export function bindPortalLinks(): void {
   if (!__PORTAL_LINK__) return;
   let last = 0;
-  const go = (ev?: Event) => {
+  const go = (kind: PortalKind) => (ev?: Event) => {
     ev?.stopPropagation();
     const now = Date.now();
     if (now - last < 400) return;
     last = now;
-    // PLiCy は最初からパネル。itch はまず新しいタブ、止まれば同じパネル。
-    if (__PORTAL_PANEL__ || !openOfficialSite()) showOfficialPanel();
+    // まず新しいタブを試す。PLiCy のように枠が止めたら同じパネルを出す（何も起きない状態は作らない）。
+    if (!openOfficialSite(kind)) showOfficialPanel(kind);
   };
-  const onKey = (ev: KeyboardEvent) => {
+  const onKey = (kind: PortalKind) => (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
       ev.stopPropagation();
-      go(ev);
+      go(kind)(ev);
     }
   };
-  const bind = (el: HTMLElement | null) => {
+  const bind = (el: HTMLElement | null, kind: PortalKind) => {
     if (!el) return;
     // PLiCy の親ページ #windowCanvas が最初の pointerdown を奪い、ゲーム側には pointerup / mouseup だけが届く。
-    // click は発火しないので、pointerup でも開く。pointerdown / mousedown / click / Enter / Space も受けて保险にする。
+    // click は発火しないので、pointerup でも開く。pointerdown / mousedown / click / Enter / Space も受けて保険にする。
     // preventDefault はポインタには掛けない（以前 itch の判定を壊したため）。
-    el.addEventListener('pointerdown', go);
-    el.addEventListener('mousedown', go);
-    el.addEventListener('pointerup', go);
-    el.addEventListener('click', go);
-    el.addEventListener('keydown', onKey);
+    const fn = go(kind);
+    el.addEventListener('pointerdown', fn);
+    el.addEventListener('mousedown', fn);
+    el.addEventListener('pointerup', fn);
+    el.addEventListener('click', fn);
+    el.addEventListener('keydown', onKey(kind));
   };
-  bind(document.getElementById(PORTAL_BTN_ID_TITLE));
-  bind(document.getElementById(PORTAL_BTN_ID_ENDING));
+  bind(document.getElementById(PORTAL_BTN_ID_TITLE), 'title');
+  bind(document.getElementById(PORTAL_BTN_ID_ENDING), 'ending');
 }

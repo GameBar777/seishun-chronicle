@@ -4,8 +4,9 @@ import {
   stripA8Pr, stripPortalExtras, shouldStripA8Pr, shouldPortalLink, shouldPortalPanel,
 } from '../scripts/strip-a8-pr.mjs';
 import {
-  OFFICIAL_SITE_URL, PORTAL_BTN_TEXT, PORTAL_BTN_ID_TITLE, PORTAL_BTN_ID_ENDING,
+  OFFICIAL_SITE_URL, GUIDE_SITE_URL, PORTAL_BTN_TEXT, PORTAL_BTN_ID_TITLE, PORTAL_BTN_ID_ENDING,
   PORTAL_PANEL_LEAD, PORTAL_COPY_OK, PORTAL_COPY_FALLBACK, PORTAL_OPEN_FALLBACK,
+  officialGuideUrl, officialUtmSource, officialQrSrc,
   portalLinkHtml, portalLinkEnabled, portalPanelFirst,
 } from '../src/sc/portal-link';
 
@@ -38,45 +39,50 @@ describe('portal link flag', () => {
 });
 
 describe('portal button markup', () => {
-  it('is a menu-style button; PLiCy opens a panel, itch tries window.open first', () => {
+  it('is a prominent menu-style button; tries a new tab first, then the in-game panel', () => {
+    expect(GUIDE_SITE_URL).toBe('https://gamebar777.github.io/guides/seishun-chronicle/');
     expect(OFFICIAL_SITE_URL).toBe('https://gamebar777.github.io/seishun-chronicle/');
-    expect(PORTAL_BTN_TEXT).toBe('公式サイト版（攻略ページ・最新版）');
+    expect(PORTAL_BTN_TEXT).toBe('ヒロイン攻略ガイド・他の作品は公式サイトで');
     expect(PORTAL_BTN_ID_TITLE).toBe('t-official');
     expect(PORTAL_BTN_ID_ENDING).toBe('e-official');
-    expect(PORTAL_PANEL_LEAD).toBe('公式サイトでは最新版と攻略ページが見られます');
+    expect(PORTAL_PANEL_LEAD).toBe('公式サイトでは攻略ガイドや他の作品が見られます');
     expect(PORTAL_COPY_OK).toBe('コピーしました');
     expect(PORTAL_COPY_FALLBACK).toBe('長押しでコピーしてください');
     expect(PORTAL_OPEN_FALLBACK).toBe('開けない場合はURLをコピーしてブラウザに貼り付けてください');
+    expect(officialUtmSource()).toBe('itch'); // vitest / 本家相当の define
+    expect(officialGuideUrl('title')).toBe('https://gamebar777.github.io/guides/seishun-chronicle/?utm_source=itch&utm_medium=title');
+    expect(officialGuideUrl('ending')).toBe('https://gamebar777.github.io/guides/seishun-chronicle/?utm_source=itch&utm_medium=ending');
+    expect(officialQrSrc('title')).toContain('img/official-qr-title.png');
+    expect(officialQrSrc('ending')).toContain('img/official-qr-ending.png');
     expect(mod).toContain('button type="button"');
     expect(mod).toContain('menu-btn portal-link-btn');
     expect(mod).toContain(`id="\${PORTAL_BTN_ID_TITLE}"`);
     expect(mod).toContain(`id="\${PORTAL_BTN_ID_ENDING}"`);
-    expect(mod).toContain("window.open(OFFICIAL_SITE_URL, '_blank')");
-    expect(mod).toContain("el.addEventListener('pointerdown', go)");
-    expect(mod).toContain("el.addEventListener('mousedown', go)");
-    expect(mod).toContain("el.addEventListener('pointerup', go)");
-    expect(mod).toContain("el.addEventListener('click', go)");
-    expect(mod).toContain("el.addEventListener('keydown', onKey)");
+    expect(mod).toContain("window.open(url, '_blank')");
+    expect(mod).toContain("el.addEventListener('pointerdown'");
+    expect(mod).toContain("el.addEventListener('mousedown'");
+    expect(mod).toContain("el.addEventListener('pointerup'");
+    expect(mod).toContain("el.addEventListener('click'");
+    expect(mod).toContain("el.addEventListener('keydown'");
     expect(mod).toContain("ev.key === 'Enter' || ev.key === ' '");
     expect(mod).not.toContain('el.onclick = go');
     expect(mod).toContain('windowCanvas');
     expect(mod).not.toContain('ev?.preventDefault()');
-    expect(mod).toContain('showOfficialPanel()');
-    expect(mod).toContain("if (__PORTAL_PANEL__ || !openOfficialSite()) showOfficialPanel()");
+    expect(mod).toContain('if (!openOfficialSite(kind)) showOfficialPanel(kind)');
+    expect(mod).not.toContain('if (__PORTAL_PANEL__ || !openOfficialSite())');
     expect(mod).toContain('navigator.clipboard');
     expect(mod).toContain("execCommand('copy')");
     expect(mod).toContain('target="_blank"');
-    expect(mod).toContain('img/official-qr.png');
+    expect(mod).toContain('img/official-qr-${kind}.png');
     expect(mod).toContain('aria-label="閉じる"');
-    expect(mod).not.toContain('秘密');
-    expect(mod).not.toContain('隠しエンド');
+    const visible = [PORTAL_BTN_TEXT, PORTAL_PANEL_LEAD, PORTAL_COPY_OK, PORTAL_COPY_FALLBACK, PORTAL_OPEN_FALLBACK, '公式サイト'].join('\n');
+    expect(visible).not.toMatch(/隠しヒロイン|隠しエンド|隠し|秘密|デート会話|正解|答え/);
     expect(PORTAL_BTN_TEXT).not.toContain('はこちら');
-    expect(PORTAL_PANEL_LEAD).not.toContain('秘密');
   });
 });
 
 describe('official (GitHub Pages) sources stay unchanged in appearance', () => {
-  it('index.html has no portal CTA, keeps ads / GoatCounter / A8, and is v1.20.14', () => {
+  it('index.html has no portal CTA, keeps ads / GoatCounter / A8, and is v1.20.15', () => {
     expect(html).not.toContain(PORTAL_BTN_TEXT);
     expect(html).not.toContain('t-official');
     expect(html).not.toContain('e-official');
@@ -88,10 +94,12 @@ describe('official (GitHub Pages) sources stay unchanged in appearance', () => {
     expect(html).toContain('<!--goatcounter-start-->');
     expect(html).toContain('aside class="fnb"');
     expect(html).toContain('a8.net');
-    expect(html).toContain('"softwareVersion": "1.20.14"');
+    expect(html).toContain('"softwareVersion": "1.20.15"');
   });
 
   it('changelog notes the distribution-build button modestly', () => {
+    expect(changelog).toContain('<h2>v1.20.15</h2>');
+    expect(changelog).toContain('配布版の公式サイト案内を、攻略ガイドへ目立つボタンで案内するようにした');
     expect(changelog).toContain('<h2>v1.20.14</h2>');
     expect(changelog).toContain('参考リンクの計測画像を、枠が画面に出たときだけ読むようにした');
     expect(changelog).toContain('<h2>v1.20.13</h2>');
@@ -141,6 +149,8 @@ describe('ui wiring', () => {
     expect(ui).toContain("document.body.classList.toggle('portal-ending', portalLinkEnabled())");
     expect(css).toContain('.title .menu button.portal-link-btn');
     expect(css).toContain('.endpanel .row .portal-link-btn');
+    expect(css).toContain('min-height:44px');
+    expect(css).toContain('flex:1 1 100%;order:-1');
     expect(css).toContain('.opanel{');
     expect(css).toContain('user-select:all');
     expect(css).not.toContain('.portal-link a{');
@@ -151,6 +161,7 @@ it('portal vite config uses stable CSS/JS filenames', () => {
   const vite = readFileSync('vite.config.ts', 'utf8');
   expect(vite).toContain("entryFileNames: 'assets/index.js'");
   expect(vite).toContain("return 'assets/index.css'");
-  expect(vite).toContain("fileName: 'img/official-qr.png'");
+  expect(vite).toContain('official-qr-${kind}.png');
+  expect(vite).toContain('make-official-qr.py');
   expect(vite).toContain('__PORTAL_PANEL__');
 });
