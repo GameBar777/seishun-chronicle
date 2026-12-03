@@ -151,6 +151,7 @@ describe('ui wiring', () => {
     expect(css).toContain('.endpanel .row .portal-link-btn');
     expect(css).toContain('min-height:44px');
     expect(css).toContain('flex:1 1 100%;order:-1');
+    expect(css).toContain('body.pr-title .title .menu button.portal-link-btn{min-height:44px}');
     expect(css).toContain('.opanel{');
     expect(css).toContain('user-select:all');
     expect(css).not.toContain('.portal-link a{');

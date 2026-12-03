@@ -726,6 +726,11 @@ body.pr-title .tapstart{display:none}
   body.pr-title .title{overflow:auto;-webkit-overflow-scrolling:touch}
   body.pr-title .title .menu{margin-top:12px}
   body.pr-title .title .menu button{min-height:40px}
+  /* 案内ボタンは短い枠でも 44px を下回らない（PLiCy のゲーム枠は 700px 未満になりやすい） */
+  body.pr-title .title .menu button.portal-link-btn{min-height:44px}
+}
+@media(max-width:600px){
+  body.pr-title .title .menu button.portal-link-btn{min-height:48px}
 }
 
 /* 配布版の公式サイト案内パネル（本家には出ない） */
